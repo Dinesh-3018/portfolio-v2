@@ -11,7 +11,7 @@ import TopLoader from "@/components/chrome/TopLoader";
 import PostHogProvider from "@/components/analytics/PostHogProvider";
 
 const SITE_URL = "https://dineshg.xyz";
-const SITE_TITLE = "Dinesh Ganesan — Full Stack Developer";
+const SITE_TITLE = "Dinesh Ganesan";
 const SITE_DESCRIPTION =
   "Portfolio of Dinesh Ganesan, a full stack developer in Bangalore building fast, scalable web apps end to end — schema to screen.";
 
