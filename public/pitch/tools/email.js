@@ -49,7 +49,7 @@
       portfolio: 'https://dineshg.xyz',
       linkedin: 'https://www.linkedin.com/in/dinesh-g-28b71b199/',
       github: 'https://github.com/Dinesh-3018',
-      resume: 'https://tinyurl.com/dinesh3018'
+      resume: 'https://dineshg.click/dg-res'
     },
     experienceNote: '3 years, all in production',
     experience: [
