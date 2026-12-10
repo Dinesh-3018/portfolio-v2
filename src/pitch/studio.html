@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Pitch studio</title>
+<!--
+  The pitch studio (served by src/app/studio/[key]/route.ts at a secret address).
+  Everything here talks to /api/pitch-studio, which refuses to answer until the
+  password has been entered. No secrets live in this file.
+-->
+<style>
+@font-face{font-family:"Fraunces";src:url("/pitch/tools/fonts/fraunces-latin.woff2") format("woff2");font-weight:300 900;font-style:normal}
+@font-face{font-family:"Fraunces";src:url("/pitch/tools/fonts/fraunces-latin-italic.woff2") format("woff2");font-weight:300 900;font-style:italic}
+@font-face{font-family:"Inter";src:url("/pitch/tools/fonts/inter-latin.woff2") format("woff2");font-weight:300 600}
+:root{--paper:#EFE8DA;--marble:#F6EFE2;--field:#FFFCF6;--ink:#1E1813;--muted:#75685A;--line:#DCCFB8;--mal:#2F5D50;--mal-d:#234539;--mal-t:rgba(47,93,80,.1);--gold:#C9A04A;--bad:#8E3B2E}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 Inter,"Helvetica Neue",Arial,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0;letter-spacing:-.01em}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--mal)}
+[hidden]{display:none!important}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 28px;background:var(--marble);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-size:21px}
+.brand small{display:block;color:var(--muted);font-size:12.5px;font-family:Inter,sans-serif;font-weight:400;letter-spacing:0}
+.temple{width:36px;height:36px;flex:none}
+.top-actions{display:flex;gap:10px}
+body.locked .top-actions{visibility:hidden}
+
+/* buttons */
+.btn{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--mal);color:var(--marble);font-weight:600;font-size:14px;line-height:1;padding:11px 18px;border-radius:999px;text-decoration:none;white-space:nowrap;transition:background .15s,box-shadow .15s}
+.btn:hover{background:var(--mal-d)}
+.btn:focus-visible,.item:focus-visible,.seg button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn.ghost{background:transparent;color:var(--mal);box-shadow:inset 0 0 0 1.5px var(--mal)}
+.btn.ghost:hover{background:var(--mal-t)}
+.btn.danger{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1.5px rgba(142,59,46,.55)}
+.btn.danger:hover{background:rgba(142,59,46,.08)}
+.btn.danger.solid{background:var(--bad);color:var(--marble);box-shadow:none}
+.btn.sm{padding:7px 12px;font-size:13px}
+.btn[disabled]{opacity:.55;cursor:default;pointer-events:none}
+
+/* layout */
+.wrap{display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr);gap:28px;max-width:1320px;margin:0 auto;padding:28px}
+@media (max-width:920px){.wrap{grid-template-columns:1fr;padding:18px}.top{padding:12px 18px}}
+@media (max-width:560px){.brand small{display:none}.brand h1{font-size:18px;white-space:nowrap}.temple{width:30px;height:30px}.top .btn{padding:8px 12px;font-size:13px}.top-actions{gap:8px}}
+.col-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.col-head h2{font-size:20px}
+.count{color:var(--muted);font-size:13px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 16px}
+
+/* pitch list */
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.item{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--marble);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.item:hover{border-color:#C7B79A}
+.item.on{border-color:var(--mal);box-shadow:0 0 0 3px var(--mal-t)}
+.thumb{width:46px;height:46px;border-radius:11px;background:var(--field);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font:700 19px Fraunces,serif;color:var(--mal)}
+.thumb img{max-width:38px;max-height:30px;object-fit:contain}
+.item-co{font:600 17px/1.25 Fraunces,serif}
+.link{font:12.5px/1.45 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--mal);word-break:break-all}
+.item .link{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-meta{color:var(--muted);font-size:12.5px;margin-top:3px}
+.item-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);font-size:14px}
+.generic{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.generic-row{display:flex;align-items:center;gap:10px;margin-top:6px}
+.generic-row .link{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* panel */
+.panel{background:var(--marble);border:1px solid var(--line);border-radius:18px;padding:28px;min-width:0}
+@media (max-width:920px){.panel{padding:20px}}
+.placeholder{display:grid;place-items:center;text-align:center;min-height:340px;color:var(--muted)}
+.placeholder h2{color:var(--ink);font-size:24px;margin-bottom:6px}
+.placeholder p{margin:0 0 18px}
+.ed-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:6px}
+.ed-head h2{font-size:26px}
+.ed-sub{color:var(--muted);font-size:14px;margin:0 0 22px}
+.link-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 24px}
+.link-row .link{flex:1 1 260px;min-width:0;font-size:13.5px}
+#editor{scroll-margin-top:84px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.field{display:grid;gap:6px;margin-bottom:18px;align-content:start}
+.lab{font-weight:600;font-size:13.5px}
+.opt{font-weight:400;color:var(--muted);font-size:12.5px;margin-left:4px}
+.help{color:var(--muted);font-size:12.5px;line-height:1.45;margin:0}
+input[type=text],input[type=number],input[type=password],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus{border-color:var(--mal);box-shadow:0 0 0 3px var(--mal-t)}
+textarea{resize:vertical;min-height:64px;line-height:1.45}
+.logo-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo-prev{height:54px;min-width:120px;max-width:220px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;display:grid;place-items:center}
+.logo-prev img{max-height:36px;max-width:190px;object-fit:contain}
+.file-btn{position:relative;overflow:hidden}
+.file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.form-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.form-actions .grow{flex:1}
+
+/* email */
+.email{margin-top:30px;padding-top:26px;border-top:1px solid var(--line)}
+.email h3{font-size:21px;margin-bottom:4px}
+.seg{justify-self:start;display:inline-flex;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;cursor:pointer;font-size:13.5px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--mal);color:var(--marble)}
+.chks{display:flex;gap:16px;flex-wrap:wrap;padding-top:6px}
+.chk{display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
+.chk input{accent-color:var(--mal);width:16px;height:16px}
+.scene{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);margin-bottom:18px}
+.scene .dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.scene.ready .dot{background:var(--mal)}
+.scene.busy .dot{background:var(--gold);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+.scene .txt{flex:1;font-size:13.5px}
+.scene strong{display:block;font-size:13.5px}
+.scene span{color:var(--muted)}
+.subjects{display:grid;gap:6px}
+.subjects button{text-align:left;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:9px 12px;cursor:pointer;font-size:14px}
+.subjects button:hover{border-color:var(--mal)}
+.subjects button::after{content:"Copy";float:right;color:var(--muted);font-size:12px;padding-top:2px}
+.copy-row{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 18px}
+.preview-wrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper)}
+.preview-wrap iframe{display:block;width:100%;height:1180px;border:0}
+
+/* dialogs */
+dialog{border:0;border-radius:20px;padding:34px 32px 28px;background:var(--marble);color:var(--ink);width:min(410px,calc(100vw - 32px));box-shadow:0 30px 90px rgba(30,24,19,.4)}
+dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.dlg-temple{width:58px;height:58px;display:block;margin:0 auto 14px}
+#lock-dlg h2{text-align:center;font-size:26px}
+#lock-dlg p.sub{text-align:center;color:var(--muted);margin:4px 0 22px}
+.err{color:var(--bad);font-size:13.5px;min-height:20px;margin:8px 0 10px}
+#lock-dlg .btn{width:100%;padding:13px}
+#del-dlg h2{font-size:22px;margin-bottom:8px}
+#del-dlg p{color:var(--muted);margin:0 0 22px}
+.dlg-actions{display:flex;justify-content:flex-end;gap:10px}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);background:var(--ink);color:var(--marble);padding:11px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.warn{background:var(--bad)}
+
+/* the hidden frame that makes the email animation */
+#scene-frame{position:fixed;left:-10000px;top:0;width:700px;height:520px;border:0;visibility:hidden}
+</style>
+</head>
+<body class="locked">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="temple" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="19" fill="#2F5D50"/>
+    <circle cx="20" cy="20" r="17.2" fill="none" stroke="#C9A04A" stroke-width="1.2"/>
+    <path d="M9 16.5 20 10l11 6.5z" fill="#F6EFE2"/>
+    <rect x="10" y="17.5" width="20" height="2" fill="#F6EFE2"/>
+    <rect x="11.5" y="20.5" width="2.2" height="8" fill="#F6EFE2"/>
+    <rect x="16.2" y="20.5" width="2.2" height="8" fill="#F6EFE2"/>
+    <rect x="21.6" y="20.5" width="2.2" height="8" fill="#F6EFE2"/>
+    <rect x="26.3" y="20.5" width="2.2" height="8" fill="#F6EFE2"/>
+    <rect x="9" y="29.5" width="22" height="2.2" fill="#C9A04A"/>
+  </symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <svg class="temple" aria-hidden="true"><use href="#temple"/></svg>
+    <div><h1>Pitch studio</h1><small>Decks and emails for dineshg.xyz/pitch</small></div>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="new-btn" type="button">New pitch</button>
+    <button class="btn ghost" id="lock-btn" type="button">Lock</button>
+  </div>
+</header>
+
+<main class="wrap" id="app" hidden>
+  <section aria-labelledby="list-title">
+    <div class="col-head"><h2 id="list-title">Pitches</h2><span class="count" id="count"></span></div>
+    <p class="hint">Every pitch gets its own private link. Nobody can find it without the link.</p>
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty" hidden>No pitches yet. Create the first one with “New pitch”.</p>
+    <div class="generic">
+      <div>Generic deck, without a company name:</div>
+      <div class="generic-row">
+        <span class="link" id="generic-link"></span>
+        <button class="btn sm ghost" id="generic-copy" type="button">Copy link</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <div class="placeholder" id="placeholder">
+      <div>
+        <h2>Pick a pitch, or start a new one.</h2>
+        <p>Each pitch makes a personalised deck page and a matching email.</p>
+        <button class="btn" id="new-btn-2" type="button">New pitch</button>
+      </div>
+    </div>
+
+    <div id="editor" hidden>
+      <div class="ed-head">
+        <h2 id="ed-title">New pitch</h2>
+        <button class="btn sm danger" id="delete-btn" type="button">Delete</button>
+      </div>
+      <p class="ed-sub" id="ed-sub"></p>
+
+      <div class="link-row" id="link-row">
+        <span class="link" id="ed-link"></span>
+        <button class="btn sm" id="ed-copy" type="button">Copy link</button>
+        <a class="btn sm ghost" id="ed-open" target="_blank" rel="noopener noreferrer">Open deck ↗</a>
+      </div>
+
+      <form id="form" novalidate autocomplete="off">
+        <div class="grid2">
+          <div class="field">
+            <label class="lab" for="f-company">Company</label>
+            <input type="text" id="f-company" maxlength="60" required placeholder="e.g. HCLTech">
+            <p class="help">Shown on the first two slides only.</p>
+          </div>
+          <div class="field">
+            <label class="lab" for="f-hello">Greeting on slide 1 <span class="opt">optional</span></label>
+            <input type="text" id="f-hello" maxlength="40">
+            <p class="help">Slide 1 says “Hello, <b id="hello-echo">…</b>!”. Empty uses the company name.</p>
+          </div>
+          <div class="field">
+            <label class="lab" for="f-role">Role <span class="opt">optional</span></label>
+            <input type="text" id="f-role" maxlength="80" placeholder="e.g. Full Stack Developer">
+            <p class="help">Adds “The ___ role caught my eye.” to slide 2 and the email.</p>
+          </div>
+          <div class="field">
+            <label class="lab" for="f-years">Years the job asks for <span class="opt">optional</span></label>
+            <input type="number" id="f-years" min="1" max="15" step="1" inputmode="numeric" placeholder="e.g. 5">
+            <p class="help">Adds the experience slide. Empty skips it.</p>
+          </div>
+          <div class="field">
+            <label class="lab" for="f-contact">Email greets <span class="opt">optional</span></label>
+            <input type="text" id="f-contact" maxlength="40" placeholder="e.g. Ma’am, Sir or a first name">
+            <p class="help">“Hello Ma’am,” or “Hi Priya,”. Empty: “Hello,”.</p>
+          </div>
+          <div class="field">
+            <span class="lab">Logo <span class="opt">optional</span></span>
+            <div class="logo-box">
+              <div class="logo-prev" id="logo-prev" hidden><img id="logo-img" alt="Logo preview"></div>
+              <span class="btn sm ghost file-btn">
+                <span id="logo-pick">Upload logo</span>
+                <input type="file" id="f-logo" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="Upload logo">
+              </span>
+              <button class="btn sm danger" id="logo-remove" type="button" hidden>Remove</button>
+            </div>
+            <p class="help">SVG or PNG under 200 KB. Shown on the temple; wide logos sit on a marble plaque.</p>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn" id="save-btn" type="submit">Create pitch</button>
+          <button class="btn ghost" id="cancel-btn" type="button">Cancel</button>
+          <span class="grow"></span>
+        </div>
+      </form>
+
+      <section class="email" id="email" hidden aria-labelledby="email-title">
+        <h3 id="email-title">Email</h3>
+        <p class="help" style="margin-bottom:18px">Copy it, then paste it into a new Gmail or Outlook message. The deck link and the header animation point at this pitch.</p>
+
+        <div class="grid2">
+          <div class="field">
+            <span class="lab">Tone</span>
+            <div class="seg" id="tone" role="group" aria-label="Tone">
+              <button type="button" data-tone="friendly">Friendly</button>
+              <button type="button" data-tone="formal">Formal</button>
+              <button type="button" data-tone="bold">Bold</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="lab">Projects</span>
+            <div class="chks" id="projects">
+              <label class="chk"><input type="checkbox" value="buddyflare"> Buddyflare</label>
+              <label class="chk"><input type="checkbox" value="voice"> Voice Agent</label>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="lab" for="f-line">Personal line <span class="opt">optional</span></label>
+          <textarea id="f-line" rows="2" maxlength="400" placeholder="One sentence on why this company, e.g. a product of theirs you admire."></textarea>
+        </div>
+
+        <div class="scene" id="scene">
+          <span class="dot" aria-hidden="true"></span>
+          <div class="txt"><strong>Header animation</strong><span id="scene-status"></span></div>
+          <button class="btn sm ghost" id="scene-btn" type="button">Make it</button>
+        </div>
+
+        <div class="field">
+          <span class="lab">Subject ideas <span class="opt">click one to copy it</span></span>
+          <div class="subjects" id="subjects"></div>
+        </div>
+
+        <div class="copy-row">
+          <button class="btn" id="copy-rich" type="button">Copy email</button>
+          <button class="btn ghost" id="copy-plain" type="button">Copy plain text</button>
+          <button class="btn ghost" id="download" type="button">Download .html</button>
+        </div>
+
+        <div class="preview-wrap"><iframe id="preview" sandbox title="Email preview"></iframe></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<dialog id="lock-dlg" aria-labelledby="lock-title">
+  <form id="lock-form" novalidate>
+    <svg class="dlg-temple" aria-hidden="true"><use href="#temple"/></svg>
+    <h2 id="lock-title">Pitch studio</h2>
+    <p class="sub">Enter the password to continue.</p>
+    <input type="text" name="username" value="pitch-studio" autocomplete="username" hidden>
+    <label class="lab" for="pw" style="display:block;margin-bottom:6px">Password</label>
+    <input type="password" id="pw" name="password" autocomplete="current-password" required>
+    <p class="err" id="lock-err" role="alert"></p>
+    <button class="btn" id="unlock-btn" type="submit">Unlock</button>
+  </form>
+</dialog>
+
+<dialog id="del-dlg" aria-labelledby="del-title">
+  <h2 id="del-title">Delete this pitch?</h2>
+  <p id="del-text"></p>
+  <div class="dlg-actions">
+    <button class="btn ghost" id="del-cancel" type="button">Keep it</button>
+    <button class="btn danger solid" id="del-ok" type="button">Delete</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<iframe id="scene-frame" title="Email animation maker" aria-hidden="true" tabindex="-1"></iframe>
+
+<script src="/pitch/tools/email.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var KEY = decodeURIComponent(location.pathname.split('/')[2] || '');
+  var API = '/api/pitch-studio';
+  var ORIGIN = location.origin;
+  var EMAIL = window.DineshEmail;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var state = { pitches: [], sel: null, logo: '', busy: false, makingScene: {} };
+  var current = { html: '', plain: '' };
+
+  /* ------------------------------------------------------------ helpers */
+
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) { n[k] = props[k]; });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+
+  var toastTimer = null;
+  function toast(msg, warn) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (warn ? ' warn' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'toast' + (warn ? ' warn' : ''); }, warn ? 5200 : 2600);
+  }
+
+  function deckUrl(p) { return ORIGIN + '/pitch/' + p.slug; }
+  function deckLabel(slug) { return location.host + '/pitch/' + slug; }
+  function find(slug) { for (var i = 0; i < state.pitches.length; i++) if (state.pitches[i].slug === slug) return state.pitches[i]; return null; }
+  function upsert(p) {
+    var i = state.pitches.findIndex(function (x) { return x.slug === p.slug; });
+    if (i >= 0) state.pitches[i] = p; else state.pitches.unshift(p);
+  }
+
+  function copyText(text, msg) {
+    var ok = function () { toast(msg || 'Copied.'); };
+    var fallback = function () {
+      var ta = el('textarea', { value: text });
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(ta); ta.select();
+      var done = false; try { done = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      if (done) ok(); else toast('Copy was blocked. Select the text and copy it by hand.', true);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+    else fallback();
+  }
+
+  /* ---------------------------------------------------------------- api */
+
+  function api(method, path, body) {
+    return fetch(API + path, {
+      method: method,
+      headers: body ? { 'content-type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+      cache: 'no-store'
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (res.status === 401) {
+          showLock('Your session ended. Enter the password again.');
+          var e = new Error('locked'); e.locked = true; throw e;
+        }
+        if (!res.ok) throw new Error((data && data.error) || 'Something went wrong (' + res.status + ').');
+        return data;
+      });
+    });
+  }
+
+  function report(e) { if (!e || !e.locked) toast((e && e.message) || 'Something went wrong.', true); }
+
+  /* --------------------------------------------------------------- lock */
+
+  var lockDlg = $('lock-dlg');
+  lockDlg.addEventListener('cancel', function (e) { e.preventDefault(); });
+
+  function showLock(msg) {
+    document.body.classList.add('locked');
+    $('app').hidden = true;
+    $('lock-err').textContent = msg || '';
+    if (!lockDlg.open) lockDlg.showModal();
+    setTimeout(function () { $('pw').focus(); }, 30);
+  }
+
+  $('lock-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = $('pw').value;
+    if (!pw) { $('lock-err').textContent = 'Enter the password.'; return; }
+    var btn = $('unlock-btn');
+    btn.disabled = true; btn.textContent = 'Checking…';
+    fetch(API + '/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: KEY, password: pw }),
+      credentials: 'same-origin'
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok) throw new Error((data && data.error) || 'That did not work. Reload the page and try again.');
+      });
+    }).then(function () {
+      $('pw').value = '';
+      lockDlg.close();
+      return load();
+    }).catch(function (err) {
+      $('lock-err').textContent = err.message;
+      $('pw').select();
+    }).then(function () { btn.disabled = false; btn.textContent = 'Unlock'; });
+  });
+
+  $('lock-btn').addEventListener('click', function () {
+    fetch(API + '/session', { method: 'DELETE', credentials: 'same-origin' }).catch(function () {});
+    state.pitches = []; state.sel = null;
+    $('list').textContent = '';
+    showLock('Locked.');
+  });
+
+  /* --------------------------------------------------------------- list */
+
+  function load() {
+    return api('GET', '/pitches').then(function (list) {
+      state.pitches = Array.isArray(list) ? list : [];
+      document.body.classList.remove('locked');
+      $('app').hidden = false;
+      if (state.sel && state.sel !== 'new' && !find(state.sel)) state.sel = null;
+      renderList();
+      openEditor();
+    });
+  }
+
+  function thumb(p) {
+    var t = el('div', { className: 'thumb' });
+    if (p.logo) t.appendChild(el('img', { src: p.logo, alt: '' }));
+    else t.textContent = (p.company || '?').charAt(0).toUpperCase();
+    return t;
+  }
+
+  function meta(p) {
+    var bits = ['“Hello, ' + (p.hello || p.company) + '!”'];
+    if (p.years) bits.push(p.years + ' years asked');
+    bits.push(p.hasScene ? 'animation ready' : 'no animation yet');
+    return bits.join(' · ');
+  }
+
+  function renderList() {
+    var ul = $('list');
+    ul.textContent = '';
+    $('empty').hidden = state.pitches.length > 0;
+    $('count').textContent = state.pitches.length ? String(state.pitches.length) : '';
+    state.pitches.forEach(function (p) {
+      var copy = el('button', { type: 'button', className: 'btn sm', textContent: 'Copy link' });
+      copy.addEventListener('click', function (e) { e.stopPropagation(); copyText(deckUrl(p), 'Link copied.'); });
+      var open = el('a', { className: 'btn sm ghost', href: '/pitch/' + p.slug, target: '_blank', rel: 'noopener noreferrer', textContent: 'Open ↗' });
+      open.addEventListener('click', function (e) { e.stopPropagation(); });
+      var li = el('li', { className: 'item' + (state.sel === p.slug ? ' on' : ''), tabIndex: 0 }, [
+        thumb(p),
+        el('div', null, [
+          el('div', { className: 'item-co', textContent: p.company }),
+          el('div', { className: 'link', textContent: deckLabel(p.slug), title: deckLabel(p.slug) }),
+          el('div', { className: 'item-meta', textContent: meta(p) }),
+          el('div', { className: 'item-actions' }, [copy, open])
+        ])
+      ]);
+      li.addEventListener('click', function () { select(p.slug); });
+      li.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === li) select(p.slug); });
+      ul.appendChild(li);
+    });
+  }
+
+  $('generic-link').textContent = deckLabel('hello');
+  $('generic-link').title = deckLabel('hello');
+  $('generic-copy').addEventListener('click', function () { copyText(ORIGIN + '/pitch/hello', 'Link copied.'); });
+
+  function select(slug) {
+    state.sel = slug;
+    renderList();
+    openEditor();
+    if (window.innerWidth < 920) $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('new-btn').addEventListener('click', function () { select('new'); $('f-company').focus(); });
+  $('new-btn-2').addEventListener('click', function () { select('new'); $('f-company').focus(); });
+  $('cancel-btn').addEventListener('click', function () { select(state.sel === 'new' ? null : state.sel); });
+
+  /* ------------------------------------------------------------- editor */
+
+  function openEditor() {
+    var isNew = state.sel === 'new';
+    var p = isNew ? null : find(state.sel);
+    $('placeholder').hidden = !!(isNew || p);
+    $('editor').hidden = !(isNew || p);
+    if (!isNew && !p) return;
+
+    $('ed-title').textContent = isNew ? 'New pitch' : p.company;
+    $('ed-sub').textContent = isNew
+      ? 'Fill in what you know. Everything except the company is optional and can be changed later.'
+      : 'Created ' + new Date(p.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + '. Edits keep the same link.';
+    $('delete-btn').hidden = isNew;
+    $('link-row').hidden = isNew;
+    $('cancel-btn').textContent = isNew ? 'Cancel' : 'Undo changes';
+    $('save-btn').textContent = isNew ? 'Create pitch' : 'Save changes';
+    if (p) {
+      $('ed-link').textContent = deckLabel(p.slug);
+      $('ed-open').href = '/pitch/' + p.slug;
+    }
+
+    $('f-company').value = p ? p.company : '';
+    $('f-hello').value = p ? p.hello : '';
+    $('f-role').value = p ? p.role : '';
+    $('f-years').value = p && p.years ? String(p.years) : '';
+    $('f-contact').value = p ? p.contact : '';
+    state.logo = p ? p.logo : '';
+    renderLogo();
+    echoHello();
+
+    $('email').hidden = isNew;
+    if (p) { loadEmailSettings(p.slug); renderEmail(); }
+  }
+
+  function echoHello() {
+    var co = $('f-company').value.trim();
+    $('f-hello').placeholder = co || 'Same as the company';
+    $('hello-echo').textContent = $('f-hello').value.trim() || co || 'there';
+  }
+  $('f-company').addEventListener('input', echoHello);
+  $('f-hello').addEventListener('input', echoHello);
+
+  function renderLogo() {
+    $('logo-prev').hidden = !state.logo;
+    $('logo-remove').hidden = !state.logo;
+    $('logo-pick').textContent = state.logo ? 'Replace' : 'Upload logo';
+    if (state.logo) $('logo-img').src = state.logo; else $('logo-img').removeAttribute('src');
+  }
+
+  $('f-logo').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) return;
+    if (['image/svg+xml', 'image/png', 'image/jpeg', 'image/webp'].indexOf(f.type) < 0) return toast('Use an SVG, PNG, JPEG or WebP file.', true);
+    if (f.size > 215 * 1024) return toast('That logo is over 200 KB. Try the SVG, or a smaller PNG.', true);
+    var r = new FileReader();
+    r.onload = function () { state.logo = String(r.result); renderLogo(); };
+    r.onerror = function () { toast('Could not read that file.', true); };
+    r.readAsDataURL(f);
+  });
+  $('logo-remove').addEventListener('click', function () { state.logo = ''; renderLogo(); });
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state.busy) return;
+    var company = $('f-company').value.trim();
+    if (!company) { toast('Add the company name first.', true); $('f-company').focus(); return; }
+    var yearsText = $('f-years').value.trim();
+    var years = yearsText ? Number(yearsText) : 0;
+    if (!Number.isInteger(years) || years < 0 || years > 15) { toast('Years must be a whole number from 1 to 15, or empty.', true); $('f-years').focus(); return; }
+
+    var body = {
+      company: company,
+      hello: $('f-hello').value.trim(),
+      role: $('f-role').value.trim(),
+      years: years,
+      contact: $('f-contact').value.trim(),
+      logo: state.logo
+    };
+    var isNew = state.sel === 'new';
+    var btn = $('save-btn');
+    state.busy = true; btn.disabled = true; btn.textContent = isNew ? 'Creating…' : 'Saving…';
+
+    (isNew ? api('POST', '/pitches', body) : api('PUT', '/pitches/' + encodeURIComponent(state.sel), body))
+      .then(function (p) {
+        upsert(p);
+        state.sel = p.slug;
+        renderList();
+        openEditor();
+        toast(isNew ? 'Pitch created. Its link is ready to copy.' : 'Saved. The deck shows the change on its next visit.');
+        if (!p.hasScene) makeScene(p.slug);
+      })
+      .catch(report)
+      .then(function () {
+        state.busy = false; btn.disabled = false;
+        btn.textContent = state.sel === 'new' ? 'Create pitch' : 'Save changes';
+      });
+  });
+
+  /* ------------------------------------------------------------- delete */
+
+  var delDlg = $('del-dlg');
+  $('delete-btn').addEventListener('click', function () {
+    var p = find(state.sel); if (!p) return;
+    $('del-title').textContent = 'Delete the ' + p.company + ' pitch?';
+    $('del-text').textContent = 'Its link (' + deckLabel(p.slug) + ') will stop working. This cannot be undone.';
+    delDlg.showModal();
+  });
+  $('del-cancel').addEventListener('click', function () { delDlg.close(); });
+  $('del-ok').addEventListener('click', function () {
+    var slug = state.sel;
+    delDlg.close();
+    api('DELETE', '/pitches/' + encodeURIComponent(slug)).then(function () {
+      state.pitches = state.pitches.filter(function (x) { return x.slug !== slug; });
+      state.sel = null;
+      renderList(); openEditor();
+      toast('Deleted. That link now shows “page not found”.');
+    }).catch(report);
+  });
+
+  /* ---------------------------------------------- email header animation */
+
+  var makerPromise = null;
+  function sceneMaker() {
+    if (!makerPromise) {
+      makerPromise = new Promise(function (resolve, reject) {
+        var f = $('scene-frame');
+        var timer = setTimeout(function () { reject(new Error('The animation maker took too long to load.')); }, 20000);
+        f.addEventListener('load', function () {
+          clearTimeout(timer);
+          var w = f.contentWindow;
+          if (w && typeof w.makeSceneGifBase64 === 'function') resolve(w);
+          else reject(new Error('The animation maker did not load.'));
+        }, { once: true });
+        f.src = '/pitch/tools/scene.html';
+      });
+      makerPromise.catch(function () { makerPromise = null; });
+    }
+    return makerPromise;
+  }
+
+  function makeScene(slug) {
+    var p = find(slug);
+    if (!p || state.makingScene[slug]) return;
+    state.makingScene[slug] = true;
+    if (state.sel === slug) renderScene(p);
+    sceneMaker()
+      .then(function (w) { return w.makeSceneGifBase64(p.company, p.logo || null); })
+      .then(function (gif) { return api('PUT', '/pitches/' + encodeURIComponent(slug) + '/scene', { gif: gif }); })
+      .then(function (np) {
+        upsert(np);
+        delete state.makingScene[slug];
+        renderList();
+        if (state.sel === slug) renderEmail();
+        toast('Email animation ready.');
+      })
+      .catch(function (e) {
+        delete state.makingScene[slug];
+        if (state.sel === slug && find(slug)) renderScene(find(slug));
+        if (!e || !e.locked) toast('Could not make the animation: ' + ((e && e.message) || 'unknown error'), true);
+      });
+  }
+
+  function renderScene(p) {
+    var box = $('scene'), status = $('scene-status'), btn = $('scene-btn');
+    var busy = !!state.makingScene[p.slug];
+    box.className = 'scene' + (busy ? ' busy' : p.hasScene ? ' ready' : '');
+    status.textContent = busy
+      ? ' Making it now. This takes a few seconds…'
+      : p.hasScene
+        ? ' Ready: the temple shows ' + (p.logo ? 'their logo.' : '“' + p.company + '”.')
+        : ' Not made yet. The email uses the generic animation for now.';
+    btn.textContent = p.hasScene ? 'Make again' : 'Make it';
+    btn.disabled = busy;
+  }
+  $('scene-btn').addEventListener('click', function () { if (state.sel) makeScene(state.sel); });
+
+  /* -------------------------------------------------------------- email */
+
+  var settings = { tone: 'friendly', line: '', projects: ['buddyflare', 'voice'] };
+  function settingsKey(slug) { return 'pitch-studio:email:' + slug; }
+
+  function loadEmailSettings(slug) {
+    settings = { tone: 'friendly', line: '', projects: ['buddyflare', 'voice'] };
+    try {
+      var saved = JSON.parse(localStorage.getItem(settingsKey(slug)) || 'null');
+      if (saved && typeof saved === 'object') {
+        if (['friendly', 'formal', 'bold'].indexOf(saved.tone) >= 0) settings.tone = saved.tone;
+        if (typeof saved.line === 'string') settings.line = saved.line.slice(0, 400);
+        if (Array.isArray(saved.projects) && saved.projects.length) settings.projects = saved.projects.filter(function (k) { return k === 'buddyflare' || k === 'voice'; });
+        if (!settings.projects.length) settings.projects = ['buddyflare', 'voice'];
+      }
+    } catch (e) { /* keep defaults */ }
+    $('f-line').value = settings.line;
+    Array.prototype.forEach.call(document.querySelectorAll('#tone button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.tone === settings.tone)); });
+    Array.prototype.forEach.call(document.querySelectorAll('#projects input'), function (c) { c.checked = settings.projects.indexOf(c.value) >= 0; });
+  }
+
+  function saveEmailSettings() {
+    if (!state.sel || state.sel === 'new') return;
+    try { localStorage.setItem(settingsKey(state.sel), JSON.stringify(settings)); } catch (e) { /* private mode */ }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#tone button'), function (b) {
+    b.addEventListener('click', function () {
+      settings.tone = b.dataset.tone;
+      Array.prototype.forEach.call(document.querySelectorAll('#tone button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      saveEmailSettings(); renderEmail();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#projects input'), function (c) {
+    c.addEventListener('change', function () {
+      var picked = Array.prototype.filter.call(document.querySelectorAll('#projects input'), function (x) { return x.checked; }).map(function (x) { return x.value; });
+      if (!picked.length) { c.checked = true; toast('Keep at least one project.', true); return; }
+      settings.projects = picked;
+      saveEmailSettings(); renderEmail();
+    });
+  });
+  var lineTimer = null;
+  $('f-line').addEventListener('input', function () {
+    settings.line = $('f-line').value;
+    clearTimeout(lineTimer);
+    lineTimer = setTimeout(function () { saveEmailSettings(); renderEmail(); }, 250);
+  });
+
+  function emailOptions(p) {
+    return {
+      name: p.contact,
+      company: p.company,
+      role: p.role,
+      tone: settings.tone,
+      customLine: settings.line,
+      projects: settings.projects,
+      deck: 'link',
+      deckUrl: deckUrl(p),
+      imageBase: ORIGIN + '/pitch/',
+      // ?v= changes whenever the pitch changes, so mail apps fetch the new animation.
+      sceneUrl: p.hasScene ? ORIGIN + '/pitch/' + p.slug + '/scene.gif?v=' + Date.parse(p.updatedAt).toString(36) : ''
+    };
+  }
+
+  function renderEmail() {
+    var p = find(state.sel);
+    if (!p) return;
+    renderScene(p);
+    if (!EMAIL) { toast('The email template did not load. Reload the page.', true); return; }
+    var o = emailOptions(p);
+    var subjects = EMAIL.subjectLines(o) || [];
+    o.subject = subjects[0] || '';
+    current.html = EMAIL.renderEmail(o);
+    current.plain = EMAIL.renderPlainText(o);
+    $('preview').srcdoc = current.html;
+
+    var box = $('subjects');
+    box.textContent = '';
+    subjects.forEach(function (s) {
+      var b = el('button', { type: 'button', textContent: s });
+      b.addEventListener('click', function () { copyText(s, 'Subject copied.'); });
+      box.appendChild(b);
+    });
+  }
+
+  // Rich copy: HTML + plain text on the clipboard, so Gmail and Outlook paste the designed email.
+  function copyFromHolder(html) {
+    try {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var holder = el('div');
+      holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;background:#EFE8DA;';
+      holder.innerHTML = doc.body.innerHTML;
+      document.body.appendChild(holder);
+      var r = document.createRange(); r.selectNodeContents(holder);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      var ok = document.execCommand('copy'); sel.removeAllRanges(); holder.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  $('copy-rich').addEventListener('click', function () {
+    if (!current.html) return;
+    var ok = function () { toast('Copied. Paste it into a new Gmail or Outlook message.'); };
+    var fallback = function () {
+      if (copyFromHolder(current.html)) ok();
+      else toast('The browser blocked rich copy. Use “Download .html”, open it, select all and copy.', true);
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+        navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([current.html], { type: 'text/html' }),
+          'text/plain': new Blob([current.plain], { type: 'text/plain' })
+        })]).then(ok, fallback);
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    fallback();
+  });
+  $('copy-plain').addEventListener('click', function () { if (current.plain) copyText(current.plain, 'Plain text copied.'); });
+  $('download').addEventListener('click', function () {
+    var p = find(state.sel); if (!p || !current.html) return;
+    var url = URL.createObjectURL(new Blob([current.html], { type: 'text/html' }));
+    var a = el('a', { href: url, download: 'email-' + p.slug + '.html' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  $('ed-copy').addEventListener('click', function () { var p = find(state.sel); if (p) copyText(deckUrl(p), 'Link copied.'); });
+
+  /* -------------------------------------------------------------- start */
+
+  load().catch(function (e) { if (!e.locked) { showLock(''); report(e); } });
+})();
+</script>
+</body>
+</html>

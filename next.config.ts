@@ -33,8 +33,30 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The pitch deck and the pitch studio read their HTML from disk at request time.
+  outputFileTracingIncludes: {
+    "/pitch/*": ["./src/pitch/deck.html"],
+    "/studio/*": ["./src/pitch/studio.html"],
+  },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The pitch studio runs the email-animation maker in a hidden frame on
+      // this same site, so these two pages may be framed by the site itself
+      // (and nothing else). Later rules override the same header key.
+      {
+        source: "/pitch/tools/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy-Report-Only",
+            value: securityHeaders
+              .find((h) => h.key === "Content-Security-Policy-Report-Only")!
+              .value.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+          },
+        ],
+      },
+    ];
   },
   async redirects() {
     return [
