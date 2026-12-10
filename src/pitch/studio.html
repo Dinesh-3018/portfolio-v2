@@ -86,12 +86,13 @@ body.locked .top-actions{visibility:hidden}
 .link-row .link{flex:1 1 260px;min-width:0;font-size:13.5px}
 #editor{scroll-margin-top:84px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.grid2 .wide{grid-column:1/-1}
 @media (max-width:640px){.grid2{grid-template-columns:1fr}}
 .field{display:grid;gap:6px;margin-bottom:18px;align-content:start}
 .lab{font-weight:600;font-size:13.5px}
 .opt{font-weight:400;color:var(--muted);font-size:12.5px;margin-left:4px}
 .help{color:var(--muted);font-size:12.5px;line-height:1.45;margin:0}
-input[type=text],input[type=number],input[type=password],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);outline:none;transition:border-color .15s,box-shadow .15s}
+input[type=text],input[type=url],input[type=number],input[type=password],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);outline:none;transition:border-color .15s,box-shadow .15s}
 input:focus,textarea:focus{border-color:var(--mal);box-shadow:0 0 0 3px var(--mal-t)}
 textarea{resize:vertical;min-height:64px;line-height:1.45}
 .logo-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -227,12 +228,17 @@ dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-
           <div class="field">
             <label class="lab" for="f-role">Role <span class="opt">optional</span></label>
             <input type="text" id="f-role" maxlength="80" placeholder="e.g. Full Stack Developer">
-            <p class="help">Adds “The ___ role caught my eye.” to slide 2 and the email.</p>
+            <p class="help">Slide 2 and the email say “I’m interested in the ___ role”.</p>
           </div>
           <div class="field">
             <label class="lab" for="f-years">Years the job asks for <span class="opt">optional</span></label>
             <input type="number" id="f-years" min="1" max="15" step="1" inputmode="numeric" placeholder="e.g. 5">
             <p class="help">Adds the experience slide. Empty skips it.</p>
+          </div>
+          <div class="field wide">
+            <label class="lab" for="f-job">Job posting link <span class="opt">optional</span></label>
+            <input type="url" id="f-job" maxlength="500" inputmode="url" spellcheck="false" placeholder="https://careers.example.com/job/…">
+            <p class="help">Slide 2 and the email link the role to this posting.</p>
           </div>
           <div class="field">
             <label class="lab" for="f-contact">Email greets <span class="opt">optional</span></label>
@@ -547,6 +553,7 @@ dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-
     $('f-company').value = p ? p.company : '';
     $('f-hello').value = p ? p.hello : '';
     $('f-role').value = p ? p.role : '';
+    $('f-job').value = p ? (p.jobUrl || '') : '';
     $('f-years').value = p && p.years ? String(p.years) : '';
     $('f-contact').value = p ? p.contact : '';
     state.logo = p ? p.logo : '';
@@ -593,11 +600,15 @@ dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-
     var yearsText = $('f-years').value.trim();
     var years = yearsText ? Number(yearsText) : 0;
     if (!Number.isInteger(years) || years < 0 || years > 15) { toast('Years must be a whole number from 1 to 15, or empty.', true); $('f-years').focus(); return; }
+    var job = $('f-job').value.trim();
+    if (job && !/^https?:\/\//i.test(job)) job = 'https://' + job;
+    if (job && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(job)) { toast('The job link must be a web address, like https://careers.example.com/job/123.', true); $('f-job').focus(); return; }
 
     var body = {
       company: company,
       hello: $('f-hello').value.trim(),
       role: $('f-role').value.trim(),
+      jobUrl: job,
       years: years,
       contact: $('f-contact').value.trim(),
       logo: state.logo
@@ -753,6 +764,7 @@ dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-
       name: p.contact,
       company: p.company,
       role: p.role,
+      jobUrl: p.jobUrl || '',
       tone: settings.tone,
       customLine: settings.line,
       projects: settings.projects,

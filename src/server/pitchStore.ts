@@ -23,8 +23,10 @@ export interface Pitch {
   hello: string;
   /** Who the email greets, e.g. "Ma’am" or "Priya". Empty = "Hello,". */
   contact: string;
-  /** Slide 2: "The <role> role caught my eye." Empty = no line. */
+  /** Slide 2 and the email: "I’m interested in the <role> role". Empty = "the open role". */
   role: string;
+  /** The job posting (http/https). Slide 2 and the email link the role to it. Older pitches lack it. */
+  jobUrl?: string;
   /** Years the job post asks for. 0 = no experience slide. */
   years: number;
   /** Logo as a data: URL (svg/png/jpeg/webp). Empty = name carved on the temple. */

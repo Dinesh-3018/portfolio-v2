@@ -1,0 +1,7 @@
+# The pitch deck is built by pitch-kit/build-standalone.js with its images and fonts
+# inlined (~1.8 MB). Marked generated so GitHub leaves it out of the language bar
+# and collapses its diffs.
+src/pitch/deck.html linguist-generated=true
+
+# Copies of the pitch kit's email template and animation maker, served as-is.
+public/pitch/tools/** linguist-vendored=true

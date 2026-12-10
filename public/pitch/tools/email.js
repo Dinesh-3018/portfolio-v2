@@ -1,5 +1,5 @@
 /*
- * Dinesh G: cold email ("I saw an opening. I’d like to introduce myself.")
+ * Dinesh G: cold email ("Your team is hiring. Here’s what I can bring.")
  * --------------------------------------------------------------------------
  * Classic script (no modules) so it works from file:// via <script src="template.js">,
  * and from node via require('./template.js').
@@ -14,6 +14,7 @@
  *
  * opts = {
  *   name, company, role,                 // recipient details (all optional)
+ *   jobUrl,                              // the job posting (http/https); the hook links the role to it
  *   tone: 'friendly' | 'formal' | 'bold',
  *   customLine,                          // one personal line (optional)
  *   projects: ['buddyflare', 'voice'],   // ordered subset of the 2 projects (1-2)
@@ -134,6 +135,12 @@
     return base + 'hello';
   }
 
+  // An http(s) link with nothing that could break out of an attribute, or ''.
+  function webUrl(v) {
+    var s = String(v || '').trim();
+    return s.length <= 500 && /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+  }
+
   function norm(o) {
     o = o || {};
     var picked = [];
@@ -146,7 +153,9 @@
     return {
       name: clean(o.name, 60),
       company: company,
-      role: clean(o.role, 80),
+      // "Full Stack Developer role" would read "…role role" in the copy
+      role: clean(o.role, 80).replace(/\s+role$/i, ''),
+      jobUrl: webUrl(o.jobUrl),
       tone: TONES.indexOf(o.tone) >= 0 ? o.tone : 'friendly',
       customLine: clean(o.customLine, 400),
       projects: picked,
@@ -157,7 +166,7 @@
       showPS: flag(o.showPS),
       imageBase: base,
       personalScene: !!o.personalScene,
-      sceneUrl: /^https?:\/\/[^\s"'<>]+$/i.test(String(o.sceneUrl || '').trim()) ? String(o.sceneUrl).trim() : '',
+      sceneUrl: webUrl(o.sceneUrl),
       // 'white' (or the older 'light') puts the letter on white; anything else is paper.
       canvas: (o.canvas === 'white' || o.canvas === 'light') ? 'white' : 'paper',
       subject: clean(o.subject, 160)
@@ -172,20 +181,24 @@
 
   /* ------------------------------------------------------------------ copy */
 
+  // The hook names the role in `link`; with a job link, that phrase links to the posting.
+  function hook(pre, link, post) { return { pre: pre, link: link, post: post }; }
+  function hookText(h) { return h.pre + h.link + h.post; }
+
   // All copy is plain strings; HTML escaping happens at render time.
   function copy(n) {
     var R = n.role, Co = n.company, N = n.name;
+    var fit = ', and it closely matches the work I do best.';
     var t = {
       eyebrow: 'Meanwhile, at ' + (Co || 'your') + ' HQ…',
-      headline: ['I saw an opening.', 'I’d like to introduce myself.'],
+      headline: ['Your team is hiring.', 'Here’s what I can bring.'],
       // "Ma’am" / "Sir" read better after Hello than after Hi
       greet: N ? (/^(ma.?am|madam|sir)$/i.test(N) ? 'Hello ' : 'Hi ') + N + ',' : 'Hello,',
       hook:
-        (R && Co ? 'The ' + R + ' role at ' + Co :
-         Co ? 'An opening at ' + Co :
-         R ? 'Your ' + R + ' role' :
-         'Your opening') +
-        ' caught my attention, and I’d like to make a brief case for myself.',
+        R && Co ? hook('I came across the ', R + ' opening', ' at ' + Co + fit) :
+        Co ? hook('I came across the ', 'open role', ' at ' + Co + fit) :
+        R ? hook('I came across your ', R + ' opening', fit) :
+        hook('I came across ', 'your opening', fit),
       intro: 'I’m Dinesh, a full stack developer based in Bangalore. I build web products end to end, from schema to screen: databases, APIs, authentication and the interfaces people use every day.',
       expTitle: 'Experience',
       expNote: PROFILE.experienceNote,
@@ -214,11 +227,13 @@
       t.eyebrow = '';
       t.headline = ['A brief introduction', 'from Dinesh G'];
       t.greet = N ? 'Dear ' + N + ',' : 'Dear Hiring Team,';
+      var interest = 'I am writing to express my interest in ';
       t.hook =
-        R && Co ? 'I am writing to express my interest in the ' + R + ' role at ' + Co + '.' :
-        Co ? 'I am writing to express my interest in opportunities at ' + Co + '.' :
-        R ? 'I am writing to express my interest in the ' + R + ' role on your team.' :
-        'I am writing to introduce myself in case your team is hiring.';
+        R && Co ? hook(interest + 'the ', R + ' role', ' at ' + Co + '.') :
+        Co ? hook(interest + 'the ', 'open role', ' at ' + Co + '.') :
+        R ? hook(interest + 'the ', R + ' role', ' on your team.') :
+        n.jobUrl ? hook(interest, 'your open role', '.') :
+        hook('I am writing to introduce myself in case your team is hiring.', '', '');
       t.intro = 'My name is Dinesh G, and I am a full stack developer based in Bangalore. I build web products end to end, from database design and APIs to authentication and the interfaces people use every day.';
       if (n.deck === 'link') t.deck.pre = 'I have prepared a one-minute introduction, which you can ', t.deck.link = 'view in your browser';
       if (n.deck === 'attached') t.deck.pre = t.deckPlain = 'I have attached a one-minute deck with further detail.';
@@ -229,12 +244,14 @@
       t.signoff = 'Kind regards,';
       t.preheader = 'An introduction from Dinesh G, full stack developer, with a selection of recent work.';
     } else if (n.tone === 'bold') {
-      t.headline = ['I saw an opening.', 'I’m ready to fill it.'];
+      var strong = ', and I believe my record makes a strong case for it.';
+      t.headline = ['Your team is hiring.', 'I’m ready to deliver.'];
       t.hook =
-        R && Co ? 'I want the ' + R + ' role at ' + Co + ', and I believe my record makes a strong case for it.' :
-        Co ? 'I want to help build what ' + Co + ' does next, and I believe my record makes a strong case for it.' :
-        R ? 'I want the ' + R + ' role on your team, and I believe my record makes a strong case for it.' :
-        'If your team is building something ambitious, I would like to be part of it.';
+        R && Co ? hook('I want the ', R + ' role', ' at ' + Co + strong) :
+        Co ? hook('I want the ', 'open role', ' at ' + Co + strong) :
+        R ? hook('I want the ', R + ' role', ' on your team' + strong) :
+        n.jobUrl ? hook('I want ', 'your open role', strong) :
+        hook('If your team is building something ambitious, I would like to be part of it.', '', '');
       t.close = 'I would welcome twenty minutes to show you what I can bring to ' + 'your team' + '.';
       t.signoff = 'I look forward to hearing from you,';
       t.preheader = 'A full stack developer who delivers end to end, with results to show for it.';
@@ -257,13 +274,13 @@
     if (n.tone === 'bold') {
       return [
         'Your next full stack developer' + (Co ? ' at ' + Co : ''),
-        Co ? 'I saw an opening at ' + Co + ', and I’m ready to fill it' : 'I saw an opening, and I’m ready to fill it',
+        (Co ? Co + ' is hiring' : 'You’re hiring') + ', and I’m ready to deliver',
         'I build from schema to screen' + (Co ? ', and I’d like to do it at ' + Co : '')
       ];
     }
     return [
-      Co ? 'I saw an opening at ' + Co : 'I saw an opening on your team',
-      R ? 'Regarding the ' + R + ' role' + (Co ? ' at ' + Co : '') : 'A full stack developer for ' + 'your team',
+      R ? 'Regarding the ' + R + ' role' + (Co ? ' at ' + Co : '') : 'Regarding the open role' + (Co ? ' at ' + Co : ' on your team'),
+      'A full stack developer for ' + (Co || 'your team'),
       'A short introduction from Dinesh G'
     ];
   }
@@ -309,11 +326,14 @@
     return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;border-collapse:collapse;">' +
       list.map(function (e, i) {
         var top = i ? 18 : 0;
+        // The dates follow the title and drop under it on a narrow screen (no media query needed,
+        // so it holds after Gmail or Outlook strip the <style> block from a pasted email).
         return '<tr>' +
-          '<td valign="top" style="padding:' + top + 'px 12px 0 0;font-family:' + HEAD + ';font-size:18px;line-height:24px;font-weight:700;color:' + C.ink + ';">' + esc(e.role) + '</td>' +
-          '<td valign="top" align="right" style="padding:' + top + 'px 0 0 0;font-family:' + SANS + ';font-size:13px;line-height:24px;color:' + C.muted + ';white-space:nowrap;">' + esc(e.dates) + '</td>' +
+          '<td valign="top" style="padding:' + top + 'px 0 0 0;font-family:' + HEAD + ';font-size:18px;line-height:24px;font-weight:700;color:' + C.ink + ';">' + esc(e.role) +
+            '<span style="font-family:' + SANS + ';font-size:13px;line-height:24px;font-weight:400;color:' + C.muted + ';white-space:nowrap;">&nbsp;&nbsp;·&nbsp;&nbsp;' + esc(e.dates) + '</span>' +
+          '</td>' +
         '</tr>' +
-        '<tr><td colspan="2" style="padding:4px 0 0 0;font-family:' + SANS + ';font-size:15px;line-height:24px;color:' + C.ink + ';">' + esc(e.line) + '</td></tr>';
+        '<tr><td style="padding:4px 0 0 0;font-family:' + SANS + ';font-size:15px;line-height:24px;color:' + C.ink + ';">' + esc(e.line) + '</td></tr>';
       }).join('') +
     '</table>';
   }
@@ -329,10 +349,13 @@
     '</a>';
   }
 
-  function workCell(pr, base, side) {
-    var pad = side === 'left' ? '0 9px 26px 0' : side === 'right' ? '0 0 26px 9px' : '0 0 26px 0';
-    return '<td class="g-col" width="50%" valign="top" style="width:50%;padding:' + pad + ';">' +
-      thumb(pr, base, 233) +
+  // One project: an inline-block up to COL px wide. Two fit side by side in the 510px column;
+  // on a phone each takes the full width and they stack.
+  var COL = 254;
+  function workCell(pr, base) {
+    return '<div class="g-col" style="display:inline-block;vertical-align:top;width:100%;max-width:' + COL + 'px;">' +
+      '<div class="g-colin" style="padding:0 5px 26px 5px;text-align:left;font-size:14px;">' +
+      thumb(pr, base, COL - 28) +
       '<div style="padding-top:12px;font-family:' + HEAD + ';font-size:19px;line-height:24px;font-weight:700;">' +
         a(pr.live, pr.name, 'color:' + C.ink + ';text-decoration:none;') +
       '</div>' +
@@ -340,25 +363,22 @@
       '<div style="font-family:' + SANS + ';font-size:13px;line-height:20px;font-weight:600;padding-top:7px;">' +
         a(pr.live, pr.cta, 'color:' + C.accent + ';text-decoration:none;') +
       '</div>' +
-    '</td>';
+    '</div></div>';
   }
 
   function worksGrid(keys, base) {
-    var rows = '';
-    for (var i = 0; i < keys.length; i += 2) {
-      var A = PROJECTS[keys[i]], B = PROJECTS[keys[i + 1]];
-      if (B) {
-        rows += '<tr>' + workCell(A, base, 'left') + workCell(B, base, 'right') + '</tr>';
-      } else {
-        // Odd one out: centred, same width as the others.
-        rows += '<tr><td colspan="2" align="center" style="padding:0;">' +
-          '<table role="presentation" class="g-solo" width="50%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:50%;margin:0 auto;"><tr>' +
-            workCell(A, base, 'solo') +
-          '</tr></table>' +
-        '</td></tr>';
-      }
-    }
-    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;border-collapse:collapse;">' + rows + '</table>';
+    // Outlook for Windows ignores inline-block, so it gets a two-column table in conditional comments.
+    var cells = keys.map(function (k) { return workCell(PROJECTS[k], base); });
+    var mso = cells.map(function (c, i) {
+      return (i ? '<!--[if mso]></td><td width="' + COL + '" valign="top"><![endif]-->' : '') + c;
+    }).join('');
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;border-collapse:collapse;"><tr>' +
+      '<td align="center" style="padding:0;text-align:center;font-size:0;line-height:0;">' +
+        '<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td width="' + COL + '" valign="top"><![endif]-->' +
+        mso +
+        '<!--[if mso]></td></tr></table><![endif]-->' +
+      '</td>' +
+    '</tr></table>';
   }
 
   function button(href, text) {
@@ -404,8 +424,8 @@
       '  .g-pad{padding-left:22px !important;padding-right:22px !important;}\n' +
       '  .g-hero{padding:10px 9px 0 9px !important;}\n' +
       '  .g-h1{font-size:31px !important;line-height:36px !important;}\n' +
-      '  .g-col{display:block !important;width:100% !important;max-width:100% !important;padding:0 0 28px 0 !important;box-sizing:border-box;}\n' +
-      '  .g-solo{width:100% !important;}\n' +
+      '  .g-col{display:block !important;width:100% !important;max-width:100% !important;}\n' +
+      '  .g-colin{padding:0 0 28px 0 !important;}\n' +
       '  .g-thumb{max-width:100% !important;}\n' +
       '}\n' +
       '</style>\n' +
@@ -442,7 +462,7 @@
     var body = '' +
       headline +
       p(esc(t.greet), 0) +
-      p(esc(t.hook)) +
+      p(esc(t.hook.pre) + (t.hook.link && n.jobUrl ? a(n.jobUrl, t.hook.link, linkStyle) : esc(t.hook.link)) + esc(t.hook.post)) +
       p(esc(t.intro)) +
       (n.customLine ? p(esc(n.customLine)) : '') +
       experience +
@@ -526,7 +546,10 @@
     var out = [];
 
     out.push(t.headline[0] + ' ' + t.headline[1], '');
-    out.push(t.greet, '', wrap(t.hook), '', wrap(t.intro));
+    out.push(t.greet, '', wrap(hookText(t.hook)));
+    // Its own line, never wrapped, so it stays clickable.
+    if (n.jobUrl) out.push('Job posting: ' + n.jobUrl);
+    out.push('', wrap(t.intro));
     if (n.customLine) out.push('', wrap(n.customLine));
     out.push('', t.expTitle.toUpperCase() + ' · ' + t.expNote, '');
     PROFILE.experience.forEach(function (e) {

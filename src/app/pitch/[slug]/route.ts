@@ -32,7 +32,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/pitch/[slug]">) {
 
   let config: Record<string, string | boolean>;
   if (slug === "hello") {
-    config = { company: "", person: "", role: "", logo: "", years: "", hosted: true };
+    config = { company: "", person: "", role: "", jobUrl: "", logo: "", years: "", hosted: true };
   } else {
     if (!/^[a-z0-9-]{3,48}$/.test(slug)) return notFound();
     const pitch = await getPitch(slug);
@@ -41,6 +41,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/pitch/[slug]">) {
       company: pitch.company,
       person: pitch.hello || pitch.company,
       role: pitch.role,
+      jobUrl: pitch.jobUrl ?? "",
       logo: pitch.logo,
       years: pitch.years ? String(pitch.years) : "",
       hosted: true,
