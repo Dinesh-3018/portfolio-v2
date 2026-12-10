@@ -92,8 +92,14 @@ export function failure(error: unknown): Response {
   return Response.json({ error: message }, { status: 500 });
 }
 
-/** True when the request comes from a page on this same site (Origin header). */
+/**
+ * True when the request comes from a page on this same site. Browsers send
+ * Sec-Fetch-Site, which pages can't fake (and which Firefox keeps even when it
+ * sends "Origin: null"); other clients fall back to the Origin header.
+ */
 export function sameOrigin(request: NextRequest): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin";
   try {
     return new URL(request.headers.get("origin") ?? "").host === request.nextUrl.host;
   } catch {

@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
+<!-- same-origin, not no-referrer: Firefox sends "Origin: null" on logins under no-referrer -->
+<meta name="referrer" content="same-origin">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Pitch studio</title>
 <!--
   The pitch studio (served by src/app/studio/[key]/route.ts at a secret address).
@@ -342,7 +344,7 @@ dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-
   var EMAIL = window.DineshEmail;
   var $ = function (id) { return document.getElementById(id); };
 
-  var state = { pitches: [], sel: null, logo: '', busy: false, makingScene: {} };
+  var state = { pitches: [], sel: null, logo: '', busy: false, makingScene: {}, unlocked: false };
   var current = { html: '', plain: '' };
 
   /* ------------------------------------------------------------ helpers */
@@ -397,7 +399,7 @@ dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-
     }).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (data) {
         if (res.status === 401) {
-          showLock('Your session ended. Enter the password again.');
+          showLock(state.unlocked ? 'Your session ended. Enter the password again.' : '');
           var e = new Error('locked'); e.locked = true; throw e;
         }
         if (!res.ok) throw new Error((data && data.error) || 'Something went wrong (' + res.status + ').');
@@ -458,6 +460,7 @@ dialog::backdrop{background:rgba(30,24,19,.6);backdrop-filter:blur(8px);-webkit-
   function load() {
     return api('GET', '/pitches').then(function (list) {
       state.pitches = Array.isArray(list) ? list : [];
+      state.unlocked = true;
       document.body.classList.remove('locked');
       $('app').hidden = false;
       if (state.sel && state.sel !== 'new' && !find(state.sel)) state.sel = null;

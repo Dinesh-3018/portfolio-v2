@@ -52,7 +52,9 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy-Report-Only",
             value: securityHeaders
               .find((h) => h.key === "Content-Security-Policy-Report-Only")!
-              .value.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+              .value.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+              // the animation maker draws its frames through blob: images
+              .replace("img-src 'self' data: https:", "img-src 'self' data: blob: https:"),
           },
         ],
       },
